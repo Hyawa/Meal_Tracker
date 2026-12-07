@@ -1,0 +1,56 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+
+  // Modelo principal (Tier S #1): melhor desempenho geral em coding agêntico,
+  // suporte a texto + imagem e política de zero retenção / sem treino.
+  "model": "opencode/deepseek-v4.1-flash-free",
+
+  // Modelo para tarefas leves como geração de títulos (Tier S #2):
+  // rápido (~175 tok/s), 1M de contexto e zero retenção / sem treino.
+  "small_model": "opencode/hy4-flash-free",
+
+  // Carrega automaticamente a visão geral e o plano de arquitetura em toda sessão.
+  "instructions": [
+    "README.md",
+    "docs/PLAN.md"
+  ],
+
+  // Gerenciamento automático de contexto para sessões longas de implementação.
+  "compaction": {
+    "auto": true,
+    "prune": true
+  },
+
+  // Permissões equilibradas: permite editar arquivos do projeto e pede aprovação
+  // antes de rodar comandos no terminal (pnpm, vitest, capacitor, gradle).
+  "permission": {
+    "edit": "allow",
+    "bash": "ask"
+  },
+
+  // Roteamento de agentes por especialidade com base na Tier List:
+  "agent": {
+    // Planejamento e revisão antes de codar (Shift+Tab / Tab para alternar)
+    "plan": {
+      "model": "opencode/deepseek-v4.1-flash-free",
+      "temperature": 0.1
+    },
+
+    // Implementação principal (React 19, TypeScript, Tailwind, Capacitor, SQLite)
+    "build": {
+      "model": "opencode/deepseek-v4.1-flash-free"
+    },
+
+    // Subagente de leitura e exploração de código (1M de contexto + zero retenção)
+    "explore": {
+      "model": "opencode/hy4-flash-free"
+    },
+
+    // Subagente geral para tarefas isoladas como testes unitários (Vitest) e domínio puro.
+    // Dica: usa Flint 40B (Tier A, muito rápido em TypeScript/backend).
+    // Se preferir zero retenção absoluta em tudo, troque para "opencode/hy4-flash-free".
+    "general": {
+      "model": "opencode/flint-40b-free"
+    }
+  }
+}
