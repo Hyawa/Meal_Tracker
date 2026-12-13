@@ -1,7 +1,13 @@
-import { Utensils } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { BrandGlyph } from '@/components/brand-glyph';
 
-export function BrandMark({ className, size = 'default' }: { className?: string; size?: 'default' | 'sm' }) {
+export function BrandMark({
+  className,
+  size = 'default',
+}: {
+  className?: string;
+  size?: 'default' | 'sm';
+}) {
   return (
     <div
       className={cn(
@@ -11,7 +17,7 @@ export function BrandMark({ className, size = 'default' }: { className?: string;
       )}
       aria-hidden="true"
     >
-      <Utensils className={size === 'default' ? 'size-5' : 'size-4'} strokeWidth={2.2} />
+      <BrandGlyph className={size === 'default' ? 'size-6' : 'size-4'} />
     </div>
   );
 }

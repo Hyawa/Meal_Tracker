@@ -54,6 +54,7 @@ Com intervalo de 3h e teto de 5:
 ### Plataformas
 
 - **Android primeiro.** O build iOS exige macOS ou CI na nuvem e fica para depois.
+- **Desktop (Electron + electron-builder).** Reaproveita 100% do código web; os lembretes rodam no processo principal com `Notification` nativa e o app fica na bandeja do sistema. O banco continua local (no desktop, `localStorage` do perfil do Electron).
 
 ---
 
@@ -208,14 +209,15 @@ Pontos críticos:
 
 ## 8. Fases de execução
 
-1. **Ambiente** — Node 24 LTS, pnpm, **JDK 17 + Android Studio/SDK** (necessário para gerar o APK), emulador ou celular com USB debugging.
+1. **Ambiente** — Node 24 LTS, pnpm, **JDK 21 + Android Studio/SDK** (o Capacitor 9 usa toolchain Java 21), emulador ou celular com USB debugging.
 2. **Fundação** — Vite + React + TS, Tailwind + shadcn/ui, `cap init`, plataforma Android, plugins.
 3. **Dados** — tabelas, migrações, repositórios tipados e testes.
 4. **Domínio (TDD)** — `schedule.ts` e `metrics.ts` com testes unitários primeiro.
 5. **Notificações** — agendamento, permissões (POST_NOTIFICATIONS no Android 13+), canal, reidratação na abertura e reset diário.
 6. **Interface** — três abas e navegação inferior.
 7. **Qualidade** — testes, build Android, instalação no emulador/dispositivo, ajustes de safe area e touch targets.
-8. **Opcional (depois)** — ações na notificação ("Comi", "Adiar 15 min"), widget, exportar PDF, backend remoto para sincronização.
+8. **Desktop** — Electron + electron-builder, notificações no processo principal, bandeja do sistema, exportação pelo diálogo nativo e ícone/splash gerados de `resources/*.svg`.
+9. **Opcional (depois)** — ações na notificação ("Comi", "Adiar 15 min"), widget, exportar PDF, backend remoto para sincronização.
 
 ---
 
@@ -237,5 +239,7 @@ Pontos críticos:
 - [ ] Reset às 00:01 e reidratação ao abrir o app funcionam.
 - [ ] Dashboard mostra semana/mês/ano com classificações e alerta de saúde.
 - [ ] Configurações alteram intervalo e teto com reagendamento imediato.
+- [ ] Ícone adaptativo, ícone legado e splash gerados por `pnpm assets`.
+- [ ] Instalador desktop gerado pelo electron-builder e lembretes funcionando minimizado.
 - [ ] APK gerado e testado no Android.
 - [ ] Testes unitários das regras de agendamento e métricas passando.

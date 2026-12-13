@@ -29,7 +29,12 @@ import { Switch } from '@/components/ui/switch';
 import { useToast } from '@/components/ui/toast';
 import { PageHeader } from '@/components/page-header';
 import { BrandMark } from '@/components/brand-mark';
-import { openExactAlarmSettings } from '@/services/notification.service';
+import { isDesktopApp } from '@/lib/desktop';
+import {
+  getNotificationDiagnostics,
+  isAndroid,
+  type NotificationDiagnostics,
+} from '@/services/notification.service';
 
 const INTERVAL_PRESETS = [120, 180, 240];
 
@@ -38,6 +43,12 @@ const PERMISSION_LABELS = {
   denied: { label: 'Bloqueada', tone: 'danger' as const },
   prompt: { label: 'Não solicitada', tone: 'warning' as const },
   unsupported: { label: 'Indisponível', tone: 'outline' as const },
+};
+
+const EXACT_ALARM_LABELS = {
+  granted: { label: 'Permitidos', tone: 'success' as const },
+  denied: { label: 'Desativados', tone: 'warning' as const },
+  unsupported: { label: 'Não se aplica', tone: 'outline' as const },
 };
 
 function errorMessage(error: unknown): string {
@@ -49,7 +60,10 @@ export function SettingsPage() {
     settings,
     saveSettings,
     permission,
+    exactAlarm,
+    notificationError,
     requestPermission,
+    requestExactAlarm,
     testNotification,
     exportData,
     clearAllData,
@@ -61,6 +75,7 @@ export function SettingsPage() {
   const [draft, setDraft] = useState<Settings>(settings);
   const [saving, setSaving] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [diagnostics, setDiagnostics] = useState<NotificationDiagnostics | null>(null);
   const savedTimer = useRef<number | null>(null);
   const [recentlySaved, setRecentlySaved] = useState(false);
 
@@ -106,7 +121,28 @@ export function SettingsPage() {
   );
 
   const permissionMeta = PERMISSION_LABELS[permission];
-  const isNative = typeof window !== 'undefined' && backend === 'sqlite';
+  const exactAlarmMeta = EXACT_ALARM_LABELS[exactAlarm];
+  const isNative = isAndroid();
+  const isDesktop = isDesktopApp();
+
+  // Diagnóstico: mostra quantos avisos o sistema realmente tem agendados.
+  useEffect(() => {
+    let active = true;
+    const load = async () => {
+      try {
+        const next = await getNotificationDiagnostics();
+        if (active) setDiagnostics(next);
+      } catch {
+        if (active) setDiagnostics(null);
+      }
+    };
+    void load();
+    const interval = window.setInterval(() => void load(), 15_000);
+    return () => {
+      active = false;
+      window.clearInterval(interval);
+    };
+  }, [permission, exactAlarm]);
 
   const updateMin = (value: number) => {
     setDraft((current) => ({
@@ -134,11 +170,11 @@ export function SettingsPage() {
   };
 
   const handleExactAlarm = async () => {
-    const granted = await openExactAlarmSettings();
+    const granted = await requestExactAlarm();
     toast(
       granted
-        ? 'Alarmes exatos permitidos.'
-        : 'Não foi possível abrir a permissão de alarmes exatos.',
+        ? 'Alarmes exatos permitidos. Os lembretes serão pontuais.'
+        : 'Alarmes exatos não permitidos. Os avisos continuam, mas podem atrasar.',
       granted ? 'success' : 'error',
     );
   };
@@ -359,7 +395,9 @@ export function SettingsPage() {
             <CardDescription>
               {isNative
                 ? 'O Android precisa de permissão para exibir os avisos. Sem ela, só o histórico funciona.'
-                : 'O navegador precisa de permissão para exibir os avisos. Sem ela, só o histórico funciona.'}
+                : isDesktop
+                  ? 'O sistema operacional exibe os avisos mesmo com a janela minimizada na bandeja.'
+                  : 'O navegador precisa de permissão para exibir os avisos. Sem ela, só o histórico funciona.'}
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-3">
@@ -371,18 +409,48 @@ export function SettingsPage() {
               <Badge tone={permissionMeta.tone}>{permissionMeta.label}</Badge>
             </div>
 
+            {isNative ? (
+              <div className="flex items-center justify-between gap-3 rounded-xl border border-border/70 bg-background/60 p-3">
+                <div className="flex items-center gap-2">
+                  <AlarmClock className="size-4 text-muted-foreground" aria-hidden="true" />
+                  <span className="text-[13px] font-medium">Alarmes exatos</span>
+                </div>
+                <Badge tone={exactAlarmMeta.tone}>{exactAlarmMeta.label}</Badge>
+              </div>
+            ) : null}
+
+            {isNative ? (
+              <div className="flex items-center justify-between gap-3 rounded-xl border border-border/70 bg-background/60 p-3">
+                <div className="flex items-center gap-2">
+                  <BellRing className="size-4 text-muted-foreground" aria-hidden="true" />
+                  <span className="text-[13px] font-medium">Avisos agendados no sistema</span>
+                </div>
+                <span className="text-[13px] font-semibold tabular-nums">
+                  {diagnostics ? diagnostics.pending : '—'}
+                </span>
+              </div>
+            ) : null}
+
+            {notificationError ? (
+              <p
+                role="status"
+                className="rounded-xl border border-danger/30 bg-danger-soft px-3 py-2 text-[12px] font-medium leading-relaxed text-danger"
+              >
+                {notificationError}
+              </p>
+            ) : null}
+
             <div className="flex flex-wrap gap-2">
               {permission !== 'granted' ? (
                 <Button size="sm" onClick={() => void handleRequestPermission()}>
                   <BellRing className="size-4" aria-hidden="true" />
                   Permitir notificações
                 </Button>
-              ) : (
-                <Button size="sm" variant="outline" onClick={() => void testNotification()}>
-                  <Play className="size-4" aria-hidden="true" />
-                  Enviar teste
-                </Button>
-              )}
+              ) : null}
+              <Button size="sm" variant="outline" onClick={() => void testNotification()}>
+                <Play className="size-4" aria-hidden="true" />
+                Enviar teste
+              </Button>
               {isNative ? (
                 <Button size="sm" variant="outline" onClick={() => void handleExactAlarm()}>
                   <AlarmClock className="size-4" aria-hidden="true" />
@@ -393,8 +461,10 @@ export function SettingsPage() {
 
             <FieldHint>
               {isNative
-                ? 'Alguns fabricantes (Xiaomi, Samsung) atrasam avisos com o app fechado. Permitir alarmes exatos melhora a pontualidade.'
-                : 'No navegador, os lembretes só aparecem enquanto esta aba estiver aberta. No Android eles funcionam em segundo plano.'}
+                ? 'Alguns fabricantes (Xiaomi, Samsung) atrasam avisos com o app fechado. Permita alarmes exatos e retire o app da economia de bateria para melhorar a pontualidade.'
+                : isDesktop
+                  ? 'No desktop os lembretes continuam ativos enquanto o app estiver aberto — inclusive minimizado na bandeja do sistema.'
+                  : 'No navegador, os lembretes só aparecem enquanto esta aba estiver aberta. No Android eles funcionam em segundo plano.'}
             </FieldHint>
           </CardContent>
         </Card>
@@ -441,7 +511,9 @@ export function SettingsPage() {
             <CardDescription>
               {backend === 'sqlite'
                 ? 'Armazenados em SQLite no seu celular, sem servidor e sem sincronização.'
-                : 'Armazenados localmente neste navegador (modo de desenvolvimento).'}
+                : isDesktop
+                  ? 'Armazenados localmente neste computador, sem servidor e sem sincronização.'
+                  : 'Armazenados localmente neste navegador (modo de desenvolvimento).'}
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -472,7 +544,7 @@ export function SettingsPage() {
             <p className="text-[12px] font-medium text-foreground">
               Este aplicativo não substitui orientação médica.
             </p>
-            <p className="text-[11px] text-muted-foreground">Versão 0.1.0 · Android primeiro</p>
+            <p className="text-[11px] text-muted-foreground">Versão 0.1.0 · Android e desktop</p>
           </CardContent>
         </Card>
       </section>

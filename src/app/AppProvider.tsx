@@ -10,6 +10,7 @@ import {
 } from 'react';
 import { createId } from '@/lib/id';
 import { dayKey } from '@/lib/date';
+import { withTimeout } from '@/lib/async';
 import {
   createMeal,
   sortMealsAsc,
@@ -22,10 +23,13 @@ import { DEFAULT_SETTINGS } from '@/domain/settings';
 import type { Repositories } from '@/data/types';
 import { getRepositories } from '@/data/repositories';
 import {
+  checkExactAlarmSetting,
   checkNotificationPermission,
   isNativePlatform,
+  openExactAlarmSettings,
   requestNotificationPermission,
   sendTestNotification,
+  type ExactAlarmState,
   type NotificationPermissionState,
 } from '@/services/notification.service';
 import { clearReminders, syncReminders } from '@/services/reminder.service';
@@ -54,6 +58,8 @@ export interface AppContextValue {
   pendingSlots: Date[];
   nextReminder: Date | null;
   permission: NotificationPermissionState;
+  exactAlarm: ExactAlarmState;
+  notificationError: string | null;
   backend: 'sqlite' | 'web' | null;
   registerMeal: (input: RegisterMealInput) => Promise<Meal>;
   updateMeal: (meal: Meal) => Promise<void>;
@@ -61,11 +67,15 @@ export interface AppContextValue {
   saveSettings: (next: Settings) => Promise<void>;
   clearAllData: () => Promise<void>;
   requestPermission: () => Promise<NotificationPermissionState>;
+  requestExactAlarm: () => Promise<boolean>;
   testNotification: () => Promise<void>;
   exportData: (format: 'csv' | 'json') => Promise<ShareFileResult>;
 }
 
 const AppContext = createContext<AppContextValue | null>(null);
+
+/** Se a inicialização passar disso, mostramos erro em vez de um splash infinito. */
+const BOOT_TIMEOUT_MS = 15_000;
 
 export function useApp(): AppContextValue {
   const context = useContext(AppContext);
@@ -82,6 +92,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [permission, setPermission] = useState<NotificationPermissionState>('prompt');
+  const [exactAlarm, setExactAlarm] = useState<ExactAlarmState>('unsupported');
+  const [notificationError, setNotificationError] = useState<string | null>(null);
   const [backend, setBackend] = useState<'sqlite' | 'web' | null>(null);
   const [pendingSlots, setPendingSlots] = useState<Date[]>([]);
 
@@ -95,9 +107,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
       try {
         const result = await syncReminders({ meals: nextMeals, settings: nextSettings, now: at });
         setPendingSlots(result.slots);
+        setNotificationError(result.error);
       } catch (syncError) {
         console.error('Falha ao sincronizar lembretes.', syncError);
         setPendingSlots([]);
+        setNotificationError(
+          syncError instanceof Error
+            ? syncError.message
+            : 'Não foi possível sincronizar os lembretes.',
+        );
       }
     },
     [],
@@ -108,11 +126,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
     async function bootstrap() {
       try {
-        const repositories = await getRepositories();
-        const [storedMeals, storedSettings] = await Promise.all([
-          repositories.meals.list(),
-          repositories.settings.get(),
-        ]);
+        const repositories = await withTimeout(
+          getRepositories(),
+          BOOT_TIMEOUT_MS,
+          'Tempo esgotado ao abrir o armazenamento local.',
+        );
+        const [storedMeals, storedSettings] = await withTimeout(
+          Promise.all([repositories.meals.list(), repositories.settings.get()]),
+          BOOT_TIMEOUT_MS,
+          'Tempo esgotado ao ler os dados salvos.',
+        );
         if (cancelled) return;
 
         repositoriesRef.current = repositories;
@@ -125,21 +148,37 @@ export function AppProvider({ children }: { children: ReactNode }) {
         settingsRef.current = storedSettings;
         setSettings(storedSettings);
 
-        let currentPermission = await checkNotificationPermission();
-        if (isNativePlatform() && currentPermission === 'prompt') {
-          currentPermission = await requestNotificationPermission();
-        }
-        if (cancelled) return;
-        setPermission(currentPermission);
-
         setReady(true);
-        await applyReminders(sortedMeals, storedSettings, new Date());
+
+        // Permissão + agendamento rodam depois que a interface já está visível.
+        // A ordem importa: agendar sem permissão faz o Android recusar em silêncio.
+        void (async () => {
+          try {
+            let currentPermission = await checkNotificationPermission();
+            if (isNativePlatform() && currentPermission === 'prompt') {
+              currentPermission = await requestNotificationPermission();
+            }
+            if (!cancelled) setPermission(currentPermission);
+            if (isNativePlatform()) {
+              const exact = await checkExactAlarmSetting();
+              if (!cancelled) setExactAlarm(exact);
+            }
+          } catch (permissionError) {
+            console.error('Falha ao verificar a permissão de notificações.', permissionError);
+            if (!cancelled) setPermission('unsupported');
+          } finally {
+            if (!cancelled) await applyReminders(sortedMeals, storedSettings, new Date());
+          }
+        })();
+
         todayRef.current = dayKey(new Date());
         setNow(new Date());
       } catch (bootstrapError) {
         console.error('Falha ao iniciar o aplicativo.', bootstrapError);
         if (!cancelled) {
-          setError('Não foi possível carregar seus dados. Tente reabrir o aplicativo.');
+          setError(
+            'Não foi possível carregar seus dados. Tente reabrir o aplicativo. Se o problema continuar, verifique se o app foi instalado com os arquivos web (pnpm build + cap sync).',
+          );
           setReady(true);
         }
       }
@@ -166,10 +205,22 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
     const interval = window.setInterval(tick, 30_000);
     const handleVisibility = () => {
-      if (document.visibilityState === 'visible') {
-        tick();
-        void applyReminders(mealsRef.current, settingsRef.current, new Date());
-      }
+      if (document.visibilityState !== 'visible') return;
+      tick();
+      // Ao voltar do diálogo de permissão (ou das configurações do Android)
+      // reidratamos o estado e reagendamos — o sistema pode ter apagado alarmes.
+      void (async () => {
+        try {
+          const current = await checkNotificationPermission();
+          setPermission(current);
+          if (isNativePlatform()) {
+            setExactAlarm(await checkExactAlarmSetting());
+          }
+        } catch {
+          // Mantém o estado anterior.
+        }
+        await applyReminders(mealsRef.current, settingsRef.current, new Date());
+      })();
     };
     document.addEventListener('visibilitychange', handleVisibility);
 
@@ -258,15 +309,30 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const requestPermission = useCallback(async () => {
     const next = await requestNotificationPermission();
     setPermission(next);
+    if (next === 'granted') {
+      // Sem isso, o primeiro dia ficaria sem nenhum lembrete agendado:
+      // a tentativa anterior foi recusada enquanto a permissão não existia.
+      await applyReminders(mealsRef.current, settingsRef.current, new Date());
+    }
     return next;
-  }, []);
+  }, [applyReminders]);
+
+  const requestExactAlarm = useCallback(async () => {
+    const granted = await openExactAlarmSettings();
+    setExactAlarm(granted ? 'granted' : 'denied');
+    await applyReminders(mealsRef.current, settingsRef.current, new Date());
+    return granted;
+  }, [applyReminders]);
 
   const testNotification = useCallback(async () => {
-    const sent = await sendTestNotification();
-    if (sent) {
-      toast('Notificação de teste enviada.', 'success');
+    const result = await sendTestNotification();
+    if (result.ok) {
+      toast(
+        'Notificação de teste enviada. Se ela não aparecer, verifique as permissões e a economia de bateria do celular.',
+        'success',
+      );
     } else {
-      toast('Ative a permissão de notificações para ver o teste.', 'error');
+      toast(result.error ?? 'Não foi possível enviar a notificação de teste.', 'error');
     }
   }, [toast]);
 
@@ -315,6 +381,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       pendingSlots,
       nextReminder,
       permission,
+      exactAlarm,
+      notificationError,
       backend,
       registerMeal,
       updateMeal,
@@ -322,6 +390,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       saveSettings,
       clearAllData,
       requestPermission,
+      requestExactAlarm,
       testNotification,
       exportData,
     }),
@@ -336,6 +405,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       pendingSlots,
       nextReminder,
       permission,
+      exactAlarm,
+      notificationError,
       backend,
       registerMeal,
       updateMeal,
@@ -343,6 +414,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       saveSettings,
       clearAllData,
       requestPermission,
+      requestExactAlarm,
       testNotification,
       exportData,
     ],

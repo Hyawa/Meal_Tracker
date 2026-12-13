@@ -12,7 +12,7 @@ function ScrollToTop() {
 
 export function AppLayout() {
   return (
-    <div className="mx-auto min-h-dvh w-full max-w-lg pb-[calc(6rem+env(safe-area-inset-bottom))]">
+    <div className="mx-auto min-h-dvh w-full max-w-lg pb-[calc(6rem+env(safe-area-inset-bottom))] md:max-w-2xl">
       <ScrollToTop />
       <main className="pt-safe">
         <Outlet />

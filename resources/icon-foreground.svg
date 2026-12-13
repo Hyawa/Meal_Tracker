@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <!-- Camada da frente do ícone adaptativo Android (fundo transparente) -->
+  <circle cx="512" cy="536" r="306" fill="#faf7f2" />
+  <circle cx="512" cy="536" r="252" fill="none" stroke="#d9e9e0" stroke-width="12" />
+  <g fill="none" stroke="#17715c" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M378 384 V464 Q378 512 420 512 Q462 512 462 464 V384" stroke-width="38" />
+    <path d="M420 384 V492" stroke-width="38" />
+    <path d="M420 512 V716" stroke-width="46" />
+    <path d="M604 524 V716" stroke-width="46" />
+  </g>
+  <ellipse cx="604" cy="436" rx="64" ry="88" fill="#17715c" />
+</svg>

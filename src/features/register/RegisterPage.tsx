@@ -37,6 +37,8 @@ export function RegisterPage() {
     nextReminder,
     pendingSlots,
     permission,
+    notificationError,
+    requestPermission,
     deleteMeal,
   } = useApp();
   const { toast } = useToast();
@@ -109,6 +111,14 @@ export function RegisterPage() {
         description: 'Os lembretes começam depois que você registra a primeira refeição do dia.',
       };
     }
+    if (notificationError) {
+      return {
+        icon: BellOff,
+        tone: 'bg-danger-soft text-danger',
+        title: 'Não foi possível agendar os lembretes',
+        description: notificationError,
+      };
+    }
     if (nextReminder) {
       return {
         icon: BellRing,
@@ -125,9 +135,25 @@ export function RegisterPage() {
       title: 'Sem lembretes pendentes hoje',
       description: 'Nenhum aviso cruza a meia-noite. Amanhã recomeça com a primeira refeição.',
     };
-  }, [nextReminder, pendingSlots, permission, settings.notificationsEnabled, todayMeals.length]);
+  }, [
+    nextReminder,
+    pendingSlots,
+    permission,
+    notificationError,
+    settings.notificationsEnabled,
+    todayMeals.length,
+  ]);
 
   const ReminderIcon = reminder.icon;
+
+  const handleRequestPermission = async () => {
+    const next = await requestPermission();
+    if (next === 'granted') {
+      toast('Notificações permitidas. Vamos avisar na hora das refeições.', 'success');
+    } else {
+      toast('Permissão não concedida. Ative as notificações nos ajustes do celular.', 'error');
+    }
+  };
 
   return (
     <div className="space-y-5">
@@ -187,6 +213,19 @@ export function RegisterPage() {
             <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
               {reminder.description}
             </p>
+            {settings.notificationsEnabled &&
+            permission !== 'granted' &&
+            permission !== 'unsupported' ? (
+              <Button
+                size="sm"
+                variant="outline"
+                className="mt-2"
+                onClick={() => void handleRequestPermission()}
+              >
+                <BellRing className="size-4" aria-hidden="true" />
+                Permitir notificações
+              </Button>
+            ) : null}
             {settings.notificationsEnabled && pendingSlots.length > 1 ? (
               <div className="mt-2 flex flex-wrap gap-1.5" aria-label="Próximos horários">
                 {pendingSlots.slice(0, 5).map((slot) => (

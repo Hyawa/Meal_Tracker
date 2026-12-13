@@ -3,7 +3,9 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
+  "main": "electron/main.cjs",
   "description": "Registrador de refeições com lembretes e histórico — apoio a pessoas com Diglofobia",
+  "author": "Registrador de Refeições",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
@@ -12,7 +14,14 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "cap:sync": "pnpm build && cap sync",
-    "cap:android": "cap open android"
+    "cap:android": "cap open android",
+    "assets": "node scripts/prepare-assets.mjs && node node_modules/@capacitor/assets/bin/capacitor-assets generate --android --assetPath resources/generated --iconBackgroundColor \"#17715c\" --iconBackgroundColorDark \"#115445\" --splashBackgroundColor \"#faf7f2\" --splashBackgroundColorDark \"#12211c\"",
+    "electron:dev": "concurrently -k -n vite,electron \"vite\" \"wait-on tcp:127.0.0.1:5173 && cross-env VITE_DEV_SERVER_URL=http://localhost:5173 electron .\"",
+    "electron:start": "pnpm build && electron .",
+    "electron:build": "pnpm build && electron-builder",
+    "electron:build:win": "pnpm build && electron-builder --win",
+    "electron:build:mac": "pnpm build && electron-builder --mac",
+    "electron:build:linux": "pnpm build && electron-builder --linux"
   },
   "dependencies": {
     "@capacitor-community/sqlite": "^8.1.1",
@@ -33,6 +42,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@capacitor/assets": "^4.0.0",
     "@capacitor/cli": "^9.1.0",
     "@tailwindcss/vite": "^4.3.5",
     "@testing-library/jest-dom": "^8.0.0",
@@ -42,10 +52,58 @@
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
+    "concurrently": "^10.1.0",
+    "cross-env": "^10.1.0",
+    "electron": "^45.6.1",
+    "electron-builder": "^26.18.0",
     "jsdom": "^31.0.1",
+    "sharp": "^0.35.6",
     "tailwindcss": "^4.3.5",
     "typescript": "^7.0.2",
     "vite": "^8.4.1",
-    "vitest": "^5.1.2"
+    "vitest": "^5.1.2",
+    "wait-on": "^9.5.1"
+  },
+  "build": {
+    "appId": "com.mealtracker.app",
+    "productName": "Refeições",
+    "artifactName": "meal-tracker-${version}-${os}-${arch}.${ext}",
+    "directories": {
+      "output": "release",
+      "buildResources": "resources"
+    },
+    "files": [
+      "dist/**/*",
+      "electron/**/*",
+      "resources/electron-icon.png",
+      "resources/electron-icon-foreground.png",
+      "resources/tray.png"
+    ],
+    "win": {
+      "target": [
+        "nsis",
+        "portable"
+      ],
+      "icon": "resources/electron-icon.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "shortcutName": "Refeições",
+      "createDesktopShortcut": true
+    },
+    "mac": {
+      "target": "dmg",
+      "icon": "resources/electron-icon.png",
+      "category": "public.app-category.healthcare-fitness"
+    },
+    "linux": {
+      "target": [
+        "AppImage"
+      ],
+      "icon": "resources/electron-icon.png",
+      "category": "Utility"
+    }
   }
 }

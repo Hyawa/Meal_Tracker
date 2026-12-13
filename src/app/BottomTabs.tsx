@@ -20,7 +20,7 @@ export function BottomTabs() {
       aria-label="Navegação principal"
       className="fixed inset-x-0 bottom-0 z-40 border-t border-border/80 bg-card/95 pb-safe backdrop-blur-md"
     >
-      <div className="mx-auto grid max-w-lg grid-cols-3 px-2 pt-1.5">
+      <div className="mx-auto grid max-w-lg grid-cols-3 px-2 pt-1.5 md:max-w-2xl">
         {TABS.map(({ to, label, icon: Icon }) => (
           <NavLink
             key={to}

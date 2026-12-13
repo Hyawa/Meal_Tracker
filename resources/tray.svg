@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <!-- Ícone da bandeja: precisa funcionar em 16px, então usa um fundo sólido
+       verde (visível em barras claras e escuras) com os talheres em creme. -->
+  <circle cx="512" cy="512" r="472" fill="#17715c" />
+  <g transform="translate(101 77) scale(0.8)">
+    <g fill="none" stroke="#f6fbf8" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M378 384 V464 Q378 512 420 512 Q462 512 462 464 V384" stroke-width="58" />
+      <path d="M420 384 V492" stroke-width="58" />
+      <path d="M420 512 V716" stroke-width="64" />
+      <path d="M604 524 V716" stroke-width="64" />
+    </g>
+    <ellipse cx="604" cy="436" rx="72" ry="96" fill="#f6fbf8" />
+  </g>
+</svg>

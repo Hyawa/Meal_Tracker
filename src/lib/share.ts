@@ -1,4 +1,5 @@
 import { Capacitor } from '@capacitor/core';
+import { getDesktopBridge } from '@/lib/desktop';
 
 export interface ShareFileInput {
   filename: string;
@@ -19,6 +20,18 @@ export async function shareTextFile({
   mime,
   title,
 }: ShareFileInput): Promise<ShareFileResult> {
+  const desktop = getDesktopBridge();
+  if (desktop) {
+    try {
+      const result = await desktop.files.save({ filename, content });
+      if (result === 'cancelled') return 'cancelled';
+      return result === 'saved' ? 'downloaded' : 'failed';
+    } catch (error) {
+      console.error('Falha ao salvar arquivo no desktop.', error);
+      return 'failed';
+    }
+  }
+
   if (Capacitor.isNativePlatform()) {
     try {
       const { Filesystem, Directory, Encoding } = await import('@capacitor/filesystem');

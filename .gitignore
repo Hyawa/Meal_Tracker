@@ -46,3 +46,14 @@ android/capacitor-cordova-android-plugins/
 
 # Capacitor
 .capacitor/
+
+# Ícones/splash intermediários gerados a partir de resources/*.svg
+resources/generated/
+
+# Electron — build
+release/
+
+# Gradle/Kotlin e TypeScript — caches
+android/.kotlin/
+android/app/.cxx/
+*.tsbuildinfo

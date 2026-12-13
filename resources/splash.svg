@@ -1,0 +1,40 @@
+﻿<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2732 2732" width="2732" height="2732">
+  <defs>
+    <linearGradient id="tile" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#1c876f" />
+      <stop offset="0.55" stop-color="#17715c" />
+      <stop offset="1" stop-color="#115445" />
+    </linearGradient>
+    <radialGradient id="tileGlow" cx="0.3" cy="0.2" r="0.9">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.2" />
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0" />
+    </radialGradient>
+    <filter id="tileShadow" x="-30%" y="-30%" width="160%" height="160%">
+      <feDropShadow dx="0" dy="34" stdDeviation="42" flood-color="#0b3a30" flood-opacity="0.22" />
+    </filter>
+    <clipPath id="tileClip">
+      <rect x="886" y="886" width="960" height="960" rx="228" />
+    </clipPath>
+  </defs>
+
+  <rect width="2732" height="2732" fill="#faf7f2" />
+
+  <circle cx="1366" cy="1366" r="1040" fill="none" stroke="#e2f0e9" stroke-width="10" />
+  <circle cx="1366" cy="1366" r="866" fill="none" stroke="#efe8dc" stroke-width="10" />
+
+  <g filter="url(#tileShadow)">
+    <rect x="886" y="886" width="960" height="960" rx="228" fill="url(#tile)" />
+  </g>
+  <g clip-path="url(#tileClip)">
+    <rect x="886" y="886" width="960" height="960" fill="url(#tileGlow)" />
+    <g transform="translate(886 886) scale(0.9375)">
+      <g fill="none" stroke="#faf7f2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M378 384 V464 Q378 512 420 512 Q462 512 462 464 V384" stroke-width="38" />
+        <path d="M420 384 V492" stroke-width="38" />
+        <path d="M420 512 V716" stroke-width="46" />
+        <path d="M604 524 V716" stroke-width="46" />
+      </g>
+      <ellipse cx="604" cy="436" rx="64" ry="88" fill="#faf7f2" />
+    </g>
+  </g>
+</svg>

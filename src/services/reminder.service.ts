@@ -19,10 +19,12 @@ export interface SyncRemindersInput {
 
 export interface SyncRemindersResult {
   state: ReminderState;
-  /** Próximos alarmes pendentes, em ordem. */
+  /** Próximos alarmes realmente agendados no sistema, em ordem. */
   slots: Date[];
-  /** Alarme cancelado por já ter passado. */
+  /** Quantidade de alarmes agendados. */
   scheduledCount: number;
+  /** Motivo legível quando o sistema recusou os agendamentos. */
+  error: string | null;
 }
 
 function buildNotification(
@@ -71,7 +73,7 @@ export async function syncReminders({
   const notifications = slots.map((slot, index) =>
     buildNotification(notificationIdFor(day, index), slot.at, index, slots.length),
   );
-  const scheduledIds = await scheduleNotifications(notifications);
+  const { scheduledIds, error } = await scheduleNotifications(notifications);
 
   const state: ReminderState = {
     day,
@@ -91,6 +93,7 @@ export async function syncReminders({
     state,
     slots: scheduledDates,
     scheduledCount: scheduledIds.length,
+    error,
   };
 }
 
